@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		11301F7D21E44C08B6EDBF22 /* ReepayCheckoutSheet in Frameworks */ = {isa = PBXBuildFile; productRef = 18724959B91E43829B58D531 /* ReepayCheckoutSheet */; };
 		B225B5A42BA89468009F3DDA /* ReepayCheckoutExampleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B225B5A32BA89468009F3DDA /* ReepayCheckoutExampleApp.swift */; };
 		B225B5A62BA89468009F3DDA /* NewContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B225B5A52BA89468009F3DDA /* NewContentView.swift */; };
 		B225B5A82BA8946B009F3DDA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B225B5A72BA8946B009F3DDA /* Assets.xcassets */; };
@@ -71,6 +72,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				11301F7D21E44C08B6EDBF22 /* ReepayCheckoutSheet in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -195,6 +197,7 @@
 			);
 			name = ReepayCheckoutExample;
 			packageProductDependencies = (
+				18724959B91E43829B58D531 /* ReepayCheckoutSheet */,
 			);
 			productName = ReepayCheckoutExample;
 			productReference = B225B5A02BA89468009F3DDA /* ReepayCheckoutExample.app */;
@@ -225,6 +228,7 @@
 			);
 			mainGroup = B225B5972BA89468009F3DDA;
 			packageReferences = (
+				74A4CCF9921145E4BCB2A481 /* XCRemoteSwiftPackageReference "reepay-ios" */,
 			);
 			productRefGroup = B225B5A12BA89468009F3DDA /* Products */;
 			projectDirPath = "";
@@ -699,6 +703,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		74A4CCF9921145E4BCB2A481 /* XCRemoteSwiftPackageReference "reepay-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/reepay/reepay-ios.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.1.12;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		18724959B91E43829B58D531 /* ReepayCheckoutSheet */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 74A4CCF9921145E4BCB2A481 /* XCRemoteSwiftPackageReference "reepay-ios" */;
+			productName = ReepayCheckoutSheet;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = B225B5982BA89468009F3DDA /* Project object */;
 }
