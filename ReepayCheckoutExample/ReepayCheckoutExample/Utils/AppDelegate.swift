@@ -9,10 +9,24 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     static let pendingCheckout = PendingCheckoutStore()
     private static var returnPresentation: Task<Void, Never>?
     private static var lifecycleSubscription: AnyCancellable?
+    enum PresentationOwner {
+        case sdk, merchant, legacy
+    }
+
+    static private(set) var checkoutSessionID: String?
+    static var presentationOwner: PresentationOwner = .sdk
     static var checkoutSheet: CheckoutSheet? {
         didSet {
             returnPresentation?.cancel()
-            lifecycleSubscription = checkoutSheet?.getCheckoutEventPublisher().eventPublisher.sink { event in
+            lifecycleSubscription?.cancel()
+            lifecycleSubscription = nil
+            guard let sheet = checkoutSheet else {
+                checkoutSessionID = nil
+                sheetChanged.send()
+                return
+            }
+            lifecycleSubscription = sheet.events.sink { [weak sheet] event in
+                guard let sheet, checkoutSheet === sheet else { return }
                 if [.accept, .cancel, .close].contains(event.state) {
                     returnPresentation?.cancel()
                     pendingCheckout.clear()
@@ -20,6 +34,12 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             }
             sheetChanged.send()
         }
+    }
+
+    static func install(_ sheet: CheckoutSheet, sessionID: String, owner: PresentationOwner) {
+        checkoutSessionID = sessionID
+        presentationOwner = owner
+        checkoutSheet = sheet
     }
 
     func application(_ application: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
@@ -34,21 +54,21 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         let returnURL = pending.returnURL
 
         if Self.checkoutSheet == nil {
-            Self.checkoutSheet = CheckoutSheet(configuration: configuration)
+            Self.install(CheckoutSheet(configuration: configuration), sessionID: pending.sessionID, owner: .sdk)
         }
-        guard let intendedSheet = Self.checkoutSheet else { return false }
+        guard let intendedSheet = Self.checkoutSheet, Self.checkoutSessionID == pending.sessionID else { return false }
         Self.returnPresentation = Task { @MainActor in
             // A cold-start URL can arrive before SwiftUI attaches its root controller.
             while !Task.isCancelled && Self.checkoutSheet === intendedSheet {
-                if UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-                    .filter({ $0.activationState == .foregroundActive })
-                    .flatMap(\.windows).contains(where: { $0.isKeyWindow && $0.rootViewController?.viewIfLoaded?.window != nil }) {
-                    if let controller = intendedSheet.getCheckoutViewController(), controller.presentingViewController != nil {
+                if let root = UIApplication.shared.rootViewController(), root.viewIfLoaded?.window != nil {
+                    if let controller = intendedSheet.getCheckoutViewController(), controller.viewIfLoaded?.window != nil {
                         controller.setReturnUrl(url: returnURL.absoluteString)
-                    } else {
-                        intendedSheet.present(url: returnURL.absoluteString)
+                        return
                     }
-                    return
+                    if root.presentedViewController == nil, !root.isBeingDismissed {
+                        intendedSheet.present(url: returnURL.absoluteString, viewController: root)
+                        return
+                    }
                 }
                 if #available(iOS 16, *) {
                     try? await Task.sleep(for: .milliseconds(200))
