@@ -45,6 +45,18 @@ A return can be consumed once per locally prepared checkout. SDK 1.1.12 exposes 
 
 The demo subscribes when it installs a sheet and cancels subscriptions when it replaces that sheet. With SDK 1.1.12, checkout events use shared publishers. The demo checks the session ID when an event supplies one. A merchant-hosted sheet handles dismissal in its own SwiftUI `onDismiss` callback, so a delayed SDK `Close` cannot clear its wallet state. For SDK-presented sheets, legacy `Close` events carry no sheet identifier. When compiled with an SDK that provides `sheet.events` and `sheet.userEvents`, the demo subscribes directly to those per-sheet streams.
 
+### Confirming a charge on the merchant backend
+
+Use the native `Accept` event to update the checkout UI. On your server, look up the order and charge handle you recorded when creating the session. Fetch the charge with your server-side Frisbii credentials and match its handle, amount and currency to the expected order. For an authorization-only flow expect `authorized`; for immediate capture expect `settled`. Keep a pending payment open and reconcile it when a verified webhook arrives. Apply the order update idempotently so a repeated callback cannot fulfill it twice. [Frisbii charge integration](https://docs.frisbii.com/docs/new-web-shop) and [webhook verification](https://docs.frisbii.com/reference/intro_webhooks).
+
+## Testing a release candidate
+
+On macOS with Xcode, run the following command using the distribution repository and the SDK build output. The SDK’s release verification workflow uses this same command. It builds Release for device and simulator using a temporary local Swift package, then compares the embedded Mach-O UUIDs with the candidate. The checked-in demo continues to resolve its pinned release.
+
+```sh
+scripts/verify-candidate.sh ../reepay-ios ../reepay-ios-checkout-sheet/build/ReepayCheckoutSheet.xcframework
+```
+
 ## Native Bridge
 [Native Bridge](https://optimize-docs.billwerk.com/docs/checkout-native-bridge-communication-for-apps)
 
