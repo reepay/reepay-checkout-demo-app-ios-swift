@@ -9,6 +9,11 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     static let pendingCheckout = PendingCheckoutStore()
     private static var returnPresentation: Task<Void, Never>?
     private static var lifecycleSubscription: AnyCancellable?
+    enum PresentationOwner {
+        case sdk, merchant, legacy
+    }
+
+    static var presentationOwner: PresentationOwner = .sdk
     static var checkoutSheet: CheckoutSheet? {
         didSet {
             returnPresentation?.cancel()
@@ -34,6 +39,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         let returnURL = pending.returnURL
 
         if Self.checkoutSheet == nil {
+            Self.presentationOwner = .sdk
             Self.checkoutSheet = CheckoutSheet(configuration: configuration)
         }
         guard let intendedSheet = Self.checkoutSheet else { return false }

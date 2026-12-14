@@ -32,6 +32,7 @@ struct OldContentView: View {
 
         if let configuration = MyCheckoutConfiguration.shared.getConfiguration() {
             checkoutSheet = CheckoutSheet(configuration: configuration)
+            AppDelegate.presentationOwner = .legacy
             AppDelegate.checkoutSheet = checkoutSheet
             removeSubscribers()
             setupSubscribers()

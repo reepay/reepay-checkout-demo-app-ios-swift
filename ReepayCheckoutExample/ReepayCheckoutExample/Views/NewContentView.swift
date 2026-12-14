@@ -39,6 +39,7 @@ struct NewContentView: View {
         MyCheckoutConfiguration.shared.setIconTextButtonStyle(type: selectedDismissButtonType, buttonHorizontalPosition: selectedDismissButtonHorizontalPosition, buttonVerticalPosition: selectedDismissButtonVerticalPosition, iconHorizontalPosition: selectedDismissButtonIconHorizontalPosition)
 
         if let configuration = MyCheckoutConfiguration.shared.getConfiguration() {
+            AppDelegate.presentationOwner = .sdk
             AppDelegate.checkoutSheet = CheckoutSheet(configuration: configuration)
             removeSubscribers()
             setupSubscribers()
@@ -114,7 +115,7 @@ struct NewContentView: View {
                 AppDelegate.checkoutSheet?.present()
 
                 withAnimation {
-                    isListVisible.toggle()
+                    isListVisible = false
                 }
             }) {
                 Label("Open Checkout", systemImage: "creditcard.fill")
@@ -146,6 +147,7 @@ struct NewContentView: View {
 
 extension NewContentView {
     private func setupSubscribers() {
+        guard AppDelegate.presentationOwner == .sdk else { return }
         if checkoutEventPublisher == nil {
             guard let checkoutEventPublisher = AppDelegate.checkoutSheet?.getCheckoutEventPublisher().eventPublisher else {
                 fatalError("Could not get Checkout Event Publisher from SDK")
@@ -226,7 +228,7 @@ extension NewContentView {
             print("🏁 - Final state: CheckoutState.\(event.state)")
 
             withAnimation {
-                isListVisible.toggle()
+                isListVisible = true
             }
         }
     }

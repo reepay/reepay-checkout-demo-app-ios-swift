@@ -37,6 +37,7 @@ struct CustomContentView: View {
         
         if let configuration = MyCheckoutConfiguration.shared.getConfiguration() {
             checkoutSheet = CheckoutSheet(configuration: configuration)
+            AppDelegate.presentationOwner = .merchant
             AppDelegate.checkoutSheet = checkoutSheet
             removeSubscribers()
             setupSubscribers()
