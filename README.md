@@ -66,3 +66,29 @@ https://github.com/reepay/reepay-checkout-demo-app-ios-swift/assets/108516218/f7
 https://github.com/reepay/reepay-checkout-demo-app-ios-swift/assets/108516218/fe1bcf59-2e0f-4f96-8cd2-8e9d18920773
 
 https://github.com/reepay/reepay-checkout-demo-app-ios-swift/assets/108516218/53023471-fd76-4abd-abb5-bf722ebec13b
+
+## Qualifying staged payments
+
+Run the following command on macOS with a trusted SDK source checkout. It runs the SDK build script from the committed revision in a temporary directory. The regular demo project and its 1.1.12 pin stay unchanged.
+
+```sh
+scripts/verify-candidate.sh --prepare-staging ../reepay-ios ../reepay-ios-checkout-sheet
+```
+
+Open the temporary Xcode project printed after both binary UUID checks pass. Use the **ReepayCheckoutExample-STAGING** scheme. Selecting this scheme in the original project alone still uses the published SDK. The temporary project pairs the ReleaseStaging SDK with a demo that only accepts `staging-checkout.reepay.com` and uses separate Keychain storage. Do not distribute this build.
+
+1. Confirm the staging checkout deployment serves the intended checkout-web revision and that the sandbox merchant and test wallet are configured for that environment. Use a test device with a single app registered for `reepaydemoapp`. Sign the temporary demo with a development team. Keep the provider app installed.
+2. Create a fresh sandbox checkout on the merchant backend for each row below. Record the expected order, amount, currency and capture mode on that backend. Supply its session ID only in the temporary project's `SessionModel.swift`. Run the app and tap **Open Checkout**.
+3. Observe the native event sequence and compare the final result with the independently retrieved backend charge as described above. Check the original order is updated at most once. Leave pending outcomes unqualified until reconciled.
+
+| Scenario | What to exercise | What to verify |
+| --- | --- | --- |
+| Warm wallet | Switch to the test wallet and approve while the demo remains running. | The original sheet resumes once. Match the result to the backend. |
+| Cold wallet | After switching to the wallet, terminate only the demo before approving. Return without relaunching it from Xcode. | The same pending session is restored and only one checkout is presented. |
+| Wallet cancellation | Cancel in the wallet and return. | No false success or duplicate fulfillment. Compare the observed cancellation or retry state with the backend. |
+| Challenged 3DS | Use a sandbox card that shows the issuer challenge. Complete it, then repeat with cancellation on a fresh checkout. | Confirm the challenge actually appeared. Check the returned session, native outcome and backend result separately. |
+| iPad | Repeat card checkout in portrait, landscape and a resized window. Open the keyboard and change text size. | The form, primary action and dismissal control stay reachable. Confirm the handshake and final payment result. |
+
+Keep a redacted record per run with the three source revisions, device and OS, provider, scenario, time, native event names, backend state, order/amount/currency match, fulfillment count and verdict. Use a test case alias for correlation. Keep session IDs, callback URLs, credentials, card data and raw payloads out of reports. Delete the temporary directory after testing.
+
+`scripts/verify-wallet-returns.sh` exercises both callback environments and warm and cold Keychain consumption offline. These checks cannot establish whether a provider app switched successfully or a charge completed.

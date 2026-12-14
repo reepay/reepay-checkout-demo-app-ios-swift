@@ -7,5 +7,5 @@
 
 struct Constants {
     static let ReepayCheckoutChannel = "ReepayCheckout"
-    static let ReepayBaseURL = "https://checkout.reepay.com/#/"
+    static let ReepayBaseURL = "https://\(WalletReturnPolicy.checkoutHost)/#/"
 }

@@ -4,7 +4,13 @@ import Security
 final class PendingCheckoutStore {
     private let key: [String: Any]
 
-    init(service: String = "com.reepay.demo.pending-checkout") {
+    #if CHECKOUT_STAGING
+    private static let serviceName = "com.reepay.demo.pending-checkout.staging"
+    #else
+    private static let serviceName = "com.reepay.demo.pending-checkout"
+    #endif
+
+    init(service: String = PendingCheckoutStore.serviceName) {
         key = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
