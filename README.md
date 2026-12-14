@@ -31,6 +31,16 @@ Open `ReepayCheckoutExample/ReepayCheckoutExample.xcodeproj` in Xcode. Swift Pac
 ## Deep Linking
 [Deep Linking](https://optimize-docs.billwerk.com/docs/deep-linking-for-ios)
 
+### Wallet return validation
+
+The demo accepts `reepaydemoapp://?returnUrl=<percent-encoded HTTPS URL>` only for a valid checkout session prepared locally. Its production SDK configuration uses `checkout.reepay.com`; callback URLs cannot choose another environment. The pending `cs_` or `pa_` session is stored in this device's Keychain and consumed before the callback is presented. A cold launch restores that same session and reconnects event subscriptions. Accept, cancel, close, and custom-sheet dismissal clear pending state.
+
+Supported wallet routes are `return_<mpo|mpos|swish|vipps|vipps_recurring|vipps_epayment>.001.html?id=<session>` and their documented `/#/return/<wallet>/<session>/webpage/42/s/<base64 JSON>` forms. Duplicate or encoded session IDs, other origins, malformed routes, and repeated callbacks are ignored. The standalone sample bridge accepts messages only from its own main-frame checkout document and session.
+
+Run `scripts/verify-wallet-returns.sh` on macOS to verify valid and hostile callback fixtures, same-process warm Keychain consumption, separate-process cold restoration, replay rejection, and bridge event/session validation. The tests use synthetic IDs and make no payment requests. Simulator build and launch checks are separate from these deterministic tests; wallet app handoff and real payments still require device verification.
+
+A return can be consumed once per locally prepared checkout. SDK 1.1.12 exposes no wallet-launch notification that the demo can trust to rearm identical callbacks; prepare a new checkout before another wallet attempt. Keep the SDK pin unchanged until the separate SDK hardening work is released and explicitly adopted.
+
 ## Native Bridge
 [Native Bridge](https://optimize-docs.billwerk.com/docs/checkout-native-bridge-communication-for-apps)
 

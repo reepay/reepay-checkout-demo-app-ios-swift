@@ -1,82 +1,68 @@
-//
-//  AppDelegate.swift
-//  ReepayCheckoutExample
-//
-//  Created by Johnny Ly on 03/07/2024.
-//
-
+import Combine
 import Foundation
 import ReepayCheckoutSheet
 import UIKit
 
+@MainActor
 class AppDelegate: NSObject, UIApplicationDelegate {
-    static var checkoutSheet: CheckoutSheet?
+    static let sheetChanged = PassthroughSubject<Void, Never>()
+    static let pendingCheckout = PendingCheckoutStore()
+    private static var returnPresentation: Task<Void, Never>?
+    private static var lifecycleSubscription: AnyCancellable?
+    enum PresentationOwner {
+        case sdk, merchant, legacy
+    }
 
-    func application(_ application: UIApplication,
-                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool
-    {
-        return true
+    static var presentationOwner: PresentationOwner = .sdk
+    static var checkoutSheet: CheckoutSheet? {
+        didSet {
+            returnPresentation?.cancel()
+            lifecycleSubscription = checkoutSheet?.getCheckoutEventPublisher().eventPublisher.sink { event in
+                if [.accept, .cancel, .close].contains(event.state) {
+                    returnPresentation?.cancel()
+                    pendingCheckout.clear()
+                }
+            }
+            sheetChanged.send()
+        }
     }
 
     func application(_ application: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
         handleIncomingURL(url)
-        return true
     }
 
-    func handleIncomingURL(_ url: URL) {
-        print("\n Incoming URL: \(url) \n")
-        let queryParams = extractQueryParameters(from: url)
-        if let encodedReturnUrl = queryParams["returnUrl"] {
-            guard let returnUrl = encodedReturnUrl.removingPercentEncoding else {
-                fatalError("Failed to decode returnUrl: \(encodedReturnUrl)")
-            }
-            print("\n returnUrl: \(returnUrl) \n")
-            presentCheckoutReturnUrl(returnUrl: returnUrl)
+    @discardableResult
+    func handleIncomingURL(_ url: URL) -> Bool {
+        guard let pending = Self.pendingCheckout.consumeCallback(url),
+              let configuration = CheckoutConfiguration(sessionId: pending.sessionID),
+              configuration.sessionId == pending.sessionID else { return false }
+        let returnURL = pending.returnURL
+
+        if Self.checkoutSheet == nil {
+            Self.presentationOwner = .sdk
+            Self.checkoutSheet = CheckoutSheet(configuration: configuration)
         }
-    }
-
-    private func presentCheckoutReturnUrl(returnUrl: String) {
-        if let sheet = AppDelegate.checkoutSheet {
-            /// CheckoutSheet is still open, load return URL
-            if let viewController = sheet.getCheckoutViewController() {
-                if viewController.presentedViewController == nil {
-                    sheet.present(url: returnUrl)
-                } else {
-                    /// Only load return URL when sheet is already presented
-                    viewController.setReturnUrl(url: returnUrl)
-                }
-            }
-        } else {
-            if let configuration = MyCheckoutConfiguration.shared.getConfiguration() {
-                /// CheckoutSheet has been closed, reuse existing configuration
-                AppDelegate.checkoutSheet = CheckoutSheet(configuration: configuration)
-                AppDelegate.checkoutSheet?.present(url: returnUrl)
-            } else {
-                /// App has been closed, use default configuration
-                if let defaultConfiguration = MyCheckoutConfiguration.shared.getDefaultConfiguration() {
-                    AppDelegate.checkoutSheet = CheckoutSheet(configuration: defaultConfiguration)
-                    if let sheet = AppDelegate.checkoutSheet {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                            sheet.present(url: returnUrl)
-                        }
+        guard let intendedSheet = Self.checkoutSheet else { return false }
+        Self.returnPresentation = Task { @MainActor in
+            // A cold-start URL can arrive before SwiftUI attaches its root controller.
+            while !Task.isCancelled && Self.checkoutSheet === intendedSheet {
+                if UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                    .filter({ $0.activationState == .foregroundActive })
+                    .flatMap(\.windows).contains(where: { $0.isKeyWindow && $0.rootViewController?.viewIfLoaded?.window != nil }) {
+                    if let controller = intendedSheet.getCheckoutViewController(), controller.presentingViewController != nil {
+                        controller.setReturnUrl(url: returnURL.absoluteString)
+                    } else {
+                        intendedSheet.present(url: returnURL.absoluteString)
                     }
+                    return
+                }
+                if #available(iOS 16, *) {
+                    try? await Task.sleep(for: .milliseconds(200))
+                } else {
+                    try? await Task.sleep(nanoseconds: 200_000_000)
                 }
             }
         }
-    }
-
-    private func extractQueryParameters(from url: URL) -> [String: String] {
-        var queryParams: [String: String] = [:]
-        if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-           let queryItems = components.queryItems
-        {
-            for queryItem in queryItems {
-                if let value = queryItem.value {
-                    print("Query param - [\(queryItem.name): \(value)]")
-                    queryParams[queryItem.name] = value
-                }
-            }
-        }
-        return queryParams
+        return true
     }
 }

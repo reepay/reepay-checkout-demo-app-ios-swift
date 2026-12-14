@@ -25,16 +25,21 @@ struct OldContentView: View {
 
     @StateObject private var sessionModel = SessionModel()
 
-    func prepareCheckoutSheet() {
+    @discardableResult
+    func prepareCheckoutSheet() -> Bool {
         MyCheckoutConfiguration.shared.setConfiguration(id: sessionModel.id)
         MyCheckoutConfiguration.shared.setOldCheckoutStyle()
 
         if let configuration = MyCheckoutConfiguration.shared.getConfiguration() {
             checkoutSheet = CheckoutSheet(configuration: configuration)
+            AppDelegate.presentationOwner = .legacy
+            AppDelegate.checkoutSheet = checkoutSheet
+            removeSubscribers()
             setupSubscribers()
-            print("Prepared checkout for: \(sessionModel.id)")
+            return true
         } else {
             print("Error preparing checkout")
+            return false
         }
     }
 
@@ -43,7 +48,7 @@ struct OldContentView: View {
             Spacer()
             HStack {
                 Button(action: {
-                    prepareCheckoutSheet()
+                    guard prepareCheckoutSheet() else { return }
                     self.checkoutSheet?.present()
                 }) {
                     Label("Pay", systemImage: "creditcard.fill")

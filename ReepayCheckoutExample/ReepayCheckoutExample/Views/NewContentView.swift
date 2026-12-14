@@ -32,18 +32,21 @@ struct NewContentView: View {
 
     @StateObject private var sessionModel = SessionModel()
 
-    func prepareCheckoutSheet(id: String) {
+    func prepareCheckoutSheet(id: String) -> Bool {
         MyCheckoutConfiguration.shared.setConfiguration(id: id)
         MyCheckoutConfiguration.shared.setCheckoutStyle(mode: selectedSheetMode)
         MyCheckoutConfiguration.shared.setAlertStyle()
         MyCheckoutConfiguration.shared.setIconTextButtonStyle(type: selectedDismissButtonType, buttonHorizontalPosition: selectedDismissButtonHorizontalPosition, buttonVerticalPosition: selectedDismissButtonVerticalPosition, iconHorizontalPosition: selectedDismissButtonIconHorizontalPosition)
 
         if let configuration = MyCheckoutConfiguration.shared.getConfiguration() {
+            AppDelegate.presentationOwner = .sdk
             AppDelegate.checkoutSheet = CheckoutSheet(configuration: configuration)
+            removeSubscribers()
             setupSubscribers()
-            print("Prepared checkout for: \(id)")
+            return true
         } else {
             print("Error preparing checkout")
+            return false
         }
     }
 
@@ -108,11 +111,11 @@ struct NewContentView: View {
                 configuration
             }
             Button(action: {
-                prepareCheckoutSheet(id: sessionModel.id)
+                guard prepareCheckoutSheet(id: sessionModel.id) else { return }
                 AppDelegate.checkoutSheet?.present()
 
                 withAnimation {
-                    isListVisible.toggle()
+                    isListVisible = false
                 }
             }) {
                 Label("Open Checkout", systemImage: "creditcard.fill")
@@ -122,6 +125,13 @@ struct NewContentView: View {
                     .cornerRadius(10)
             }
             .padding(EdgeInsets(top: 0, leading: 0, bottom: 50, trailing: 0))
+        }
+        .onReceive(AppDelegate.sheetChanged) { _ in
+            removeSubscribers()
+            if AppDelegate.checkoutSheet != nil { setupSubscribers() }
+        }
+        .onAppear {
+            if AppDelegate.checkoutSheet != nil { setupSubscribers() }
         }
         .alert(isPresented: $showingAlert) {
             Alert(title: Text("Checkout state"),
@@ -137,6 +147,7 @@ struct NewContentView: View {
 
 extension NewContentView {
     private func setupSubscribers() {
+        guard AppDelegate.presentationOwner == .sdk else { return }
         if checkoutEventPublisher == nil {
             guard let checkoutEventPublisher = AppDelegate.checkoutSheet?.getCheckoutEventPublisher().eventPublisher else {
                 fatalError("Could not get Checkout Event Publisher from SDK")
@@ -189,10 +200,6 @@ extension NewContentView {
         print("[NewContentView] [handleEvent]: \(event.state)")
         checkoutState = event.state
 
-        if !event.metadata.isEmpty {
-            handleMetadata(event.metadata)
-        }
-
         switch event.state {
         case CheckoutState.`init`:
             showingAlert = false
@@ -202,24 +209,15 @@ extension NewContentView {
             print("Checkout has opened")
         case CheckoutState.accept:
             AppDelegate.checkoutSheet?.dismiss(animated: true, completion: {
-                if let data = event.message.data, let invoice = data.invoice {
-                    print("Invoice with handle '\(invoice)' has been paid")
-                }
                 showingAlert = true
             })
         case CheckoutState.cancel:
             AppDelegate.checkoutSheet?.dismiss(animated: true, completion: {
-                if let data = event.message.data, let sessionId = data.id {
-                    print("Session id '\(sessionId)' has been cancelled by user")
-                }
                 showingAlert = true
             })
         case CheckoutState.close:
             showingAlert = false
         case CheckoutState.error:
-            if let data = event.message.data, let error = data.error {
-                print("Session has error: \(error)")
-            }
             showingAlert = false
         }
 
@@ -230,7 +228,7 @@ extension NewContentView {
             print("🏁 - Final state: CheckoutState.\(event.state)")
 
             withAnimation {
-                isListVisible.toggle()
+                isListVisible = true
             }
         }
     }
@@ -244,7 +242,4 @@ extension NewContentView {
         }
     }
 
-    private func handleMetadata(_ metadata: [String: Any]) {
-        print("[NewContentView] [handleMetadata]: \(metadata)")
-    }
 }

@@ -30,23 +30,27 @@ struct CustomContentView: View {
     
     @StateObject private var sessionModel = SessionModel()
 
-    func prepareCheckoutSheet(id: String) {
+    func prepareCheckoutSheet(id: String) -> Bool {
         MyCheckoutConfiguration.shared.setConfiguration(id: id)
         MyCheckoutConfiguration.shared.setCheckoutStyle(mode: nil)
         MyCheckoutConfiguration.shared.setAlertStyle()
         
         if let configuration = MyCheckoutConfiguration.shared.getConfiguration() {
             checkoutSheet = CheckoutSheet(configuration: configuration)
+            AppDelegate.presentationOwner = .merchant
+            AppDelegate.checkoutSheet = checkoutSheet
+            removeSubscribers()
             setupSubscribers()
-            print("Prepared checkout for: \(id)")
+            return true
         } else {
             print("Error preparing checkout")
+            return false
         }
     }
     
     var createSessionButton: some View {
         Button(action: {
-            prepareCheckoutSheet(id: sessionModel.id)
+            guard prepareCheckoutSheet(id: sessionModel.id) else { return }
             isPayButtonsVisible = true
             isCreateSessionButtonVisible = false
         }) {
@@ -156,6 +160,10 @@ struct CustomContentView: View {
     }
     
     func didDismiss() {
+        if AppDelegate.checkoutSheet === checkoutSheet {
+            AppDelegate.pendingCheckout.clear()
+            AppDelegate.checkoutSheet = nil
+        }
         resetView()
         showingAlert = true
         removeSubscribers()

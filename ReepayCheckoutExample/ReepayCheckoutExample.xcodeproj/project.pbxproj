@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B59931000000000000000001 /* PendingCheckoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B59930000000000000000001 /* PendingCheckoutStore.swift */; };
+		B59931000000000000000000 /* WalletReturnPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B59930000000000000000000 /* WalletReturnPolicy.swift */; };
 		11301F7D21E44C08B6EDBF22 /* ReepayCheckoutSheet in Frameworks */ = {isa = PBXBuildFile; productRef = 18724959B91E43829B58D531 /* ReepayCheckoutSheet */; };
 		B225B5A42BA89468009F3DDA /* ReepayCheckoutExampleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B225B5A32BA89468009F3DDA /* ReepayCheckoutExampleApp.swift */; };
 		B225B5A62BA89468009F3DDA /* NewContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B225B5A52BA89468009F3DDA /* NewContentView.swift */; };
@@ -43,6 +45,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B59930000000000000000001 /* PendingCheckoutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingCheckoutStore.swift; sourceTree = "<group>"; };
+		B59930000000000000000000 /* WalletReturnPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletReturnPolicy.swift; sourceTree = "<group>"; };
 		B225B5A02BA89468009F3DDA /* ReepayCheckoutExample.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReepayCheckoutExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B225B5A32BA89468009F3DDA /* ReepayCheckoutExampleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReepayCheckoutExampleApp.swift; sourceTree = "<group>"; };
 		B225B5A52BA89468009F3DDA /* NewContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewContentView.swift; sourceTree = "<group>"; };
@@ -156,6 +160,8 @@
 			children = (
 				B2D5665C2BA9DF3200B0DDFE /* MyCheckoutConfiguration.swift */,
 				B2DA782D2C355A2E00E354D5 /* AppDelegate.swift */,
+				B59930000000000000000001 /* PendingCheckoutStore.swift */,
+				B59930000000000000000000 /* WalletReturnPolicy.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -272,6 +278,8 @@
 				B225B5BA2BA8A08D009F3DDA /* UIVIewControllerWrapper.swift in Sources */,
 				B225B5A42BA89468009F3DDA /* ReepayCheckoutExampleApp.swift in Sources */,
 				B2DA782E2C355A2E00E354D5 /* AppDelegate.swift in Sources */,
+				B59931000000000000000001 /* PendingCheckoutStore.swift in Sources */,
+				B59931000000000000000000 /* WalletReturnPolicy.swift in Sources */,
 				B2D566702BAC9BF800B0DDFE /* SessionModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

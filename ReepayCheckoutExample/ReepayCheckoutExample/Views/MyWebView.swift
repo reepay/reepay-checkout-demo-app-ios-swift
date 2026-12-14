@@ -16,53 +16,64 @@ struct MyWebView: UIViewRepresentable {
     class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
         weak var webView: WKWebView?
         var parent: MyWebView
+        private var completed = false
         
         init(_ parent: MyWebView) {
             self.parent = parent
         }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            print("WebView finished loading")
+        func updateParent(_ parent: MyWebView) {
+            if self.parent.url != parent.url { completed = false }
+            self.parent = parent
         }
 
-        // Handle WKScriptMessageHandlerWithReply (iOS 17+)
-        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
-            if let response = message.body as? [String: Any] {
-                print("[iOS17+] Received response: \(response)")
+        private func validatedResponse(_ message: WKScriptMessage) -> [String: Any]? {
+            guard !completed, message.name == Constants.ReepayCheckoutChannel,
+                  message.frameInfo.isMainFrame,
+                  message.webView === webView,
+                  message.frameInfo.securityOrigin.protocol == "https",
+                  message.frameInfo.securityOrigin.host == WalletReturnPolicy.checkoutHost,
+                  [0, 443].contains(message.frameInfo.securityOrigin.port),
+                  let components = URLComponents(url: parent.url, resolvingAgainstBaseURL: false),
+                  let fragment = components.fragment,
+                  let sessionID = fragment.split(separator: "?").first.map(String.init)?.dropFirst().description,
+                  let currentURL = webView?.url,
+                  WalletReturnPolicy.checkoutDocument(parent.url, sessionID: sessionID),
+                  WalletReturnPolicy.checkoutDocument(currentURL, sessionID: sessionID),
+                  let frameURL = message.frameInfo.request.url,
+                  WalletReturnPolicy.trustedOrigin(frameURL),
+                  let response = message.body as? [String: Any],
+                  WalletReturnPolicy.bridgeEvent(response, sessionID: sessionID)
+            else { return nil }
+            return response
+        }
 
-                if let reply = getEventReply(response: response) {
-                    replyHandler(reply, nil)
-                } else {
-                    publishEvent(response: response)
-                }
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+            guard let response = validatedResponse(message) else {
+                replyHandler(nil, "Unsupported checkout message")
+                return
+            }
+            if let reply = getEventReply(response: response) {
+                replyHandler(reply, nil)
             } else {
-                fatalError("Error: Unsupported message type")
+                publishEvent(response: response)
+                replyHandler(nil, nil)
             }
         }
 
-        // Handle WKScriptMessageHandler (iOS <17)
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            if let response = message.body as? [String: Any] {
-                print("[iOS<17] Received response: \(response)")
-
-                if let reply = getEventReply(response: response) {
-                    replyWithResolveMessage(message: reply)
-                } else {
-                    publishEvent(response: response)
-                }
+            guard let response = validatedResponse(message) else { return }
+            if let reply = getEventReply(response: response) {
+                replyWithResolveMessage(message: reply)
             } else {
-                fatalError("Error: Unsupported message type")
+                publishEvent(response: response)
             }
         }
 
         // Inject JavaScript as a response (iOS <17)
         func replyWithResolveMessage(message: String) {
             let responseScript = "window.webkit.messageHandlers.ReepayCheckout.resolveMessage(\(message))"
-            webView?.evaluateJavaScript(responseScript, completionHandler: { _, error in
-                if let error = error {
-                    fatalError("Error injecting JavaScript: \(error.localizedDescription)")
-                }
-            })
+            webView?.evaluateJavaScript(responseScript, completionHandler: nil)
         }
 
         func getEventReply(response: [String: Any]) -> String? {
@@ -88,11 +99,11 @@ struct MyWebView: UIViewRepresentable {
             do {
                 let jsonData = try JSONSerialization.data(withJSONObject: reply, options: [])
                 if let jsonString = String(data: jsonData, encoding: .utf8) {
-                    print("Replying to ReepayCheckout: \(jsonString)")
+
                     return jsonString
                 }
             } catch {
-                fatalError("Error: Could not serialize response object")
+                return nil
             }
             return nil
         }
@@ -106,12 +117,13 @@ struct MyWebView: UIViewRepresentable {
             case "Error":
                 print("ReepayCheckout error")
             case "Close":
-                print("ReepayCheckout closed")
+                completed = true
+                parent.show = false
             case "Accept":
-                print("Payment completed with: \(response)")
+                completed = true
                 parent.show = false
             case "Cancel":
-                print("Payment cancelled with: \(response)")
+                completed = true
                 parent.show = false
             default:
                 print("Unhandled event: \(String(describing: eventName))")
@@ -147,6 +159,17 @@ struct MyWebView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        uiView.load(URLRequest(url: url))
+        let sessionChanged = context.coordinator.parent.url != url
+        context.coordinator.updateParent(self)
+        if uiView.url == nil || sessionChanged { uiView.load(URLRequest(url: url)) }
+    }
+
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
+        if #available(iOS 17, *) {
+            uiView.configuration.userContentController.removeScriptMessageHandler(forName: Constants.ReepayCheckoutChannel, contentWorld: .page)
+        } else {
+            uiView.configuration.userContentController.removeScriptMessageHandler(forName: Constants.ReepayCheckoutChannel)
+        }
+        uiView.navigationDelegate = nil
     }
 }
