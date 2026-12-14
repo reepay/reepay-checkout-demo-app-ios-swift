@@ -108,7 +108,7 @@ struct NewContentView: View {
                 AppDelegate.checkoutSheet?.present()
 
                 withAnimation {
-                    isListVisible.toggle()
+                    isListVisible = false
                 }
             }) {
                 Label("Open Checkout", systemImage: "creditcard.fill")
