@@ -1,7 +1,11 @@
 import Foundation
 
 struct WalletReturnPolicy {
+    #if CHECKOUT_STAGING
+    static let checkoutHost = "staging-checkout.reepay.com"
+    #else
     static let checkoutHost = "checkout.reepay.com"
+    #endif
     static let wallets = Set(["mpo", "mpos", "swish", "vipps", "vipps_recurring", "vipps_epayment"])
 
     static func validSession(_ id: String) -> Bool {
