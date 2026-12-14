@@ -41,6 +41,10 @@ Run `scripts/verify-wallet-returns.sh` on macOS to verify valid and hostile call
 
 A return can be consumed once per locally prepared checkout. SDK 1.1.12 exposes no wallet-launch notification that the demo can trust to rearm identical callbacks; prepare a new checkout before another wallet attempt. Keep the SDK pin unchanged until the separate SDK hardening work is released and explicitly adopted.
 
+### Checkout subscriptions
+
+The demo subscribes when it installs a sheet and cancels subscriptions when it replaces that sheet. With SDK 1.1.12, checkout events use shared publishers. The demo checks the session ID when an event supplies one. A merchant-hosted sheet handles dismissal in its own SwiftUI `onDismiss` callback, so a delayed SDK `Close` cannot clear its wallet state. For SDK-presented sheets, legacy `Close` events carry no sheet identifier. When compiled with an SDK that provides `sheet.events` and `sheet.userEvents`, the demo subscribes directly to those per-sheet streams.
+
 ## Native Bridge
 [Native Bridge](https://optimize-docs.billwerk.com/docs/checkout-native-bridge-communication-for-apps)
 

@@ -12,13 +12,9 @@ import SwiftUI
 
 /// ContentView for below iOS 15
 struct OldContentView: View {
-    @State var checkoutSheet: CheckoutSheet?
+    @State private var checkoutSheet: CheckoutSheet?
 
-    @State var eventPublisher: PassthroughSubject<CheckoutEvent, Never>?
-    @State var eventCancellables = Set<AnyCancellable>() /// All event types
-    @State var acceptEventCancellables = Set<AnyCancellable>()
-    @State var cancelEventCancellables = Set<AnyCancellable>()
-    @State var closeEventCancellables = Set<AnyCancellable>()
+    @State private var eventCancellables = Set<AnyCancellable>()
 
     @State private var showingAlert = false
     @State private var checkoutState: CheckoutState?
@@ -31,10 +27,11 @@ struct OldContentView: View {
         MyCheckoutConfiguration.shared.setOldCheckoutStyle()
 
         if let configuration = MyCheckoutConfiguration.shared.getConfiguration() {
-            checkoutSheet = CheckoutSheet(configuration: configuration)
-            AppDelegate.presentationOwner = .legacy
-            AppDelegate.checkoutSheet = checkoutSheet
             removeSubscribers()
+            checkoutSheet = CheckoutSheet(configuration: configuration)
+            if let checkoutSheet {
+                AppDelegate.install(checkoutSheet, sessionID: sessionModel.id, owner: .legacy)
+            }
             setupSubscribers()
             return true
         } else {
@@ -68,6 +65,12 @@ struct OldContentView: View {
         .onAppear {
             prepareCheckoutSheet()
         }
+        .onReceive(AppDelegate.sheetChanged) { _ in
+            if AppDelegate.checkoutSheet !== checkoutSheet {
+                removeSubscribers()
+                checkoutSheet = nil
+            }
+        }
         .onDisappear {
             removeSubscribers()
         }
@@ -80,39 +83,21 @@ struct OldContentView: View {
 
 extension OldContentView {
     private func setupSubscribers() {
-        if eventPublisher == nil {
-            guard let eventPublisher = checkoutSheet?.getCheckoutEventPublisher().eventPublisher else {
-                fatalError("Could not get Checkout Event Publisher from SDK")
+        removeSubscribers()
+        guard let sheet = checkoutSheet else { return }
+        sheet.events
+            .sink { [weak sheet] event in
+                guard let sheet, checkoutSheet === sheet, AppDelegate.checkoutSheet === sheet else { return }
+                handleEvent(event: event, sheet: sheet)
             }
-            self.eventPublisher = eventPublisher
-            self.eventPublisher?
-                .sink(receiveValue: { (event: CheckoutEvent) in
-                    self.handleEvent(event: event)
-                })
-                .store(in: &eventCancellables)
-        }
-
-        /// Subscribe specific events:
-        checkoutSheet?.getCheckoutEventPublisher().acceptEventPublisher
-            .sink(receiveValue: { (_: CheckoutEvent) in })
-            .store(in: &acceptEventCancellables)
-        checkoutSheet?.getCheckoutEventPublisher().cancelEventPublisher
-            .sink(receiveValue: { (_: CheckoutEvent) in })
-            .store(in: &cancelEventCancellables)
-        checkoutSheet?.getCheckoutEventPublisher().closeEventPublisher
-            .sink(receiveValue: { (_: CheckoutEvent) in })
-            .store(in: &closeEventCancellables)
+            .store(in: &eventCancellables)
     }
 
     private func removeSubscribers() {
-        acceptEventCancellables.removeAll()
-        cancelEventCancellables.removeAll()
-        closeEventCancellables.removeAll()
         eventCancellables.removeAll()
-        eventPublisher = nil
     }
 
-    private func handleEvent(event: CheckoutEvent) {
+    private func handleEvent(event: CheckoutEvent, sheet: CheckoutSheet) {
         print("Handling event: \(event.state)")
         checkoutState = event.state
 
@@ -124,15 +109,23 @@ extension OldContentView {
             print("Checkout has opened")
             showingAlert = false
         case CheckoutState.accept:
-            checkoutSheet?.dismiss()
+            sheet.dismiss()
             showingAlert = true
         case CheckoutState.cancel:
-            checkoutSheet?.dismiss()
+            sheet.dismiss()
             showingAlert = true
         case CheckoutState.close:
             showingAlert = true
         case CheckoutState.error:
             showingAlert = true
+        }
+        if [.accept, .cancel, .close].contains(event.state) {
+            removeSubscribers()
+            if AppDelegate.checkoutSheet === sheet {
+                AppDelegate.pendingCheckout.clear()
+                AppDelegate.checkoutSheet = nil
+            }
+            checkoutSheet = nil
         }
     }
 }

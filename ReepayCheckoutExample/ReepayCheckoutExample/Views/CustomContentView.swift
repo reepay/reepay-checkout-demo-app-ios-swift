@@ -16,30 +16,26 @@ struct CustomContentView: View {
     @State private var isPayButtonsVisible = false
     @State private var isCreateSessionButtonVisible = true
     
-    @State var checkoutSheet: CheckoutSheet?
-    
-    @State var userEventPublisher: PassthroughSubject<UserEvent, Never>?
-    @State var userEventCancellables = Set<AnyCancellable>()
+    @State private var checkoutSheet: CheckoutSheet?
+    @State private var eventCancellables = Set<AnyCancellable>()
 
-    @State var acceptEventCancellables = Set<AnyCancellable>()
-    @State var cancelEventCancellables = Set<AnyCancellable>()
-    @State var closeEventCancellables = Set<AnyCancellable>()
- 
     @State private var showingAlert = false
     @State private var checkoutState: CheckoutState?
     
     @StateObject private var sessionModel = SessionModel()
 
     func prepareCheckoutSheet(id: String) -> Bool {
+        guard !isShowingSheet, !isShowingFullscreen else { return false }
         MyCheckoutConfiguration.shared.setConfiguration(id: id)
         MyCheckoutConfiguration.shared.setCheckoutStyle(mode: nil)
         MyCheckoutConfiguration.shared.setAlertStyle()
         
         if let configuration = MyCheckoutConfiguration.shared.getConfiguration() {
-            checkoutSheet = CheckoutSheet(configuration: configuration)
-            AppDelegate.presentationOwner = .merchant
-            AppDelegate.checkoutSheet = checkoutSheet
             removeSubscribers()
+            checkoutSheet = CheckoutSheet(configuration: configuration)
+            if let checkoutSheet {
+                AppDelegate.install(checkoutSheet, sessionID: id, owner: .merchant)
+            }
             setupSubscribers()
             return true
         } else {
@@ -77,6 +73,21 @@ struct CustomContentView: View {
                 }
             }
             Spacer()
+        }
+        .onReceive(AppDelegate.sheetChanged) { _ in
+            if AppDelegate.checkoutSheet !== checkoutSheet {
+                removeSubscribers()
+                isShowingSheet = false
+                isShowingFullscreen = false
+                checkoutSheet = nil
+                resetView()
+            }
+        }
+        .onAppear {
+            setupSubscribers()
+        }
+        .onDisappear {
+            if !isShowingSheet && !isShowingFullscreen { removeSubscribers() }
         }
         .alert(isPresented: $showingAlert) {
             Alert(title: Text("Checkout state"),
@@ -160,13 +171,13 @@ struct CustomContentView: View {
     }
     
     func didDismiss() {
-        if AppDelegate.checkoutSheet === checkoutSheet {
-            AppDelegate.pendingCheckout.clear()
-            AppDelegate.checkoutSheet = nil
-        }
+        guard let sheet = checkoutSheet, AppDelegate.checkoutSheet === sheet else { return }
+        AppDelegate.pendingCheckout.clear()
+        AppDelegate.checkoutSheet = nil
         resetView()
         showingAlert = true
         removeSubscribers()
+        checkoutSheet = nil
     }
     
     func resetView() {
@@ -178,45 +189,26 @@ struct CustomContentView: View {
 @available(iOS 16.4, *)
 extension CustomContentView {
     private func setupSubscribers() {
-        checkoutSheet?.getCheckoutEventPublisher().cancelEventPublisher
-            .sink(receiveValue: { (event: CheckoutEvent) in
-                print("Received event: \(event.state)")
-                checkoutSheet?.dismiss()
-                self.checkoutState = event.state
-                self.showingAlert = true
-            })
-            .store(in: &cancelEventCancellables)
-        
-        checkoutSheet?.getCheckoutEventPublisher().acceptEventPublisher
-            .sink(receiveValue: { (event: CheckoutEvent) in
-                print("Received event: \(event.state)")
-                checkoutSheet?.dismiss()
-                self.checkoutState = event.state
-                self.showingAlert = true
-            })
-            .store(in: &acceptEventCancellables)
-        
-        checkoutSheet?.getCheckoutEventPublisher().closeEventPublisher
-            .sink(receiveValue: { (event: CheckoutEvent) in
-                print("Received event: \(event.state)")
-                self.checkoutState = event.state
-                self.showingAlert = true
-            })
-            .store(in: &closeEventCancellables)
-        
-        if userEventPublisher == nil {
-            guard let userEventPublisher = checkoutSheet?.getUserEventPublisher().eventPublisher else {
-                fatalError("Could not get User Event Publisher from SDK")
+        removeSubscribers()
+        guard AppDelegate.presentationOwner == .merchant, let sheet = checkoutSheet, AppDelegate.checkoutSheet === sheet else { return }
+        sheet.events
+            .sink { [weak sheet] event in
+                guard let sheet, checkoutSheet === sheet, AppDelegate.checkoutSheet === sheet else { return }
+                guard [.accept, .cancel, .close].contains(event.state) else { return }
+                checkoutState = event.state
+                removeSubscribers()
+                isShowingSheet = false
+                isShowingFullscreen = false
             }
-            self.userEventPublisher = userEventPublisher
-            self.userEventPublisher?
-                .sink(receiveValue: { (event: UserEvent) in
-                    self.handleUserEvent(event: event)
-                })
-                .store(in: &userEventCancellables)
-        }
+            .store(in: &eventCancellables)
+        sheet.userEvents
+            .sink { [weak sheet] event in
+                guard let sheet, checkoutSheet === sheet, AppDelegate.checkoutSheet === sheet else { return }
+                handleUserEvent(event: event)
+            }
+            .store(in: &eventCancellables)
     }
-    
+
     private func handleUserEvent(event: UserEvent) {
         print("Handling action: \(event.action)")
 
@@ -228,11 +220,6 @@ extension CustomContentView {
     }
     
     private func removeSubscribers() {
-        acceptEventCancellables.removeAll()
-        cancelEventCancellables.removeAll()
-        closeEventCancellables.removeAll()
-        userEventCancellables.removeAll()
-        
-        userEventPublisher = nil
+        eventCancellables.removeAll()
     }
 }
