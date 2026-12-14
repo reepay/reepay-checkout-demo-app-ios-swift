@@ -60,7 +60,9 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         Self.returnPresentation = Task { @MainActor in
             // A cold-start URL can arrive before SwiftUI attaches its root controller.
             while !Task.isCancelled && Self.checkoutSheet === intendedSheet {
-                if let root = UIApplication.shared.rootViewController(), root.viewIfLoaded?.window != nil {
+                if let root = UIApplication.shared.rootViewController(),
+                   let window = root.viewIfLoaded?.window,
+                   window.isKeyWindow, window.windowScene?.activationState == .foregroundActive {
                     if let controller = intendedSheet.getCheckoutViewController(), controller.viewIfLoaded?.window != nil {
                         controller.setReturnUrl(url: returnURL.absoluteString)
                         return
