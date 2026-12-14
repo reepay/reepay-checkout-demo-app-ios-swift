@@ -127,7 +127,7 @@ struct NewContentView: View {
             if AppDelegate.checkoutSheet != nil { setupSubscribers() }
         }
         .onDisappear {
-            if subscribedSheet?.getCheckoutViewController()?.viewIfLoaded?.window == nil {
+            if AppDelegate.checkoutSheet !== subscribedSheet {
                 removeSubscribers()
             }
         }

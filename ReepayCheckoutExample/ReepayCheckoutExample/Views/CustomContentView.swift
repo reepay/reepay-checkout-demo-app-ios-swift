@@ -83,6 +83,9 @@ struct CustomContentView: View {
                 resetView()
             }
         }
+        .onAppear {
+            setupSubscribers()
+        }
         .onDisappear {
             if !isShowingSheet && !isShowingFullscreen { removeSubscribers() }
         }
@@ -187,7 +190,7 @@ struct CustomContentView: View {
 extension CustomContentView {
     private func setupSubscribers() {
         removeSubscribers()
-        guard let sheet = checkoutSheet else { return }
+        guard AppDelegate.presentationOwner == .merchant, let sheet = checkoutSheet, AppDelegate.checkoutSheet === sheet else { return }
         sheet.events
             .sink { [weak sheet] event in
                 guard let sheet, checkoutSheet === sheet, AppDelegate.checkoutSheet === sheet else { return }
