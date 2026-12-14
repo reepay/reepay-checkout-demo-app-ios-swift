@@ -4,14 +4,7 @@ This is an example of a "Checkout" with Reepay Checkout made with SwiftUI.
 
 ## Getting Started
 
-This project requires following Flutter prerequisites:
-
-- [Install Xcode 16](https://developer.apple.com/xcode/)
-- [Reepay iOS SDK](https://github.com/reepay/reepay-ios)
-
-## Setup
-
-Upon having Xcode 16 installed, add latest version of `ReepayCheckoutSheet.xcframework` from [releases](https://github.com/reepay/reepay-ios/releases) or use "Add Package Dependencies..." in Xcode to fetch the Swift Package. You can find a setup guide on our [documentation page](https://optimize-docs.billwerk.com/docs/checkout-sdk-for-ios).
+Open `ReepayCheckoutExample/ReepayCheckoutExample.xcodeproj` in Xcode. Swift Package Manager resolves the official [Reepay iOS SDK](https://github.com/reepay/reepay-ios) at version `1.1.12`. Select the ReepayCheckoutExample scheme and run it on an iOS simulator or device.
 
 ## Table of Contents
 

@@ -1,0 +1,15 @@
+{
+  "originHash" : "deb52e96ca2330c2e8e5eafd0c1fbb419893c3bb57070a1ebb9ec5ee6b04353a",
+  "pins" : [
+    {
+      "identity" : "reepay-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/reepay/reepay-ios.git",
+      "state" : {
+        "revision" : "948aa8c7e59981661dad6d827fbfad259cdf66fa",
+        "version" : "1.1.12"
+      }
+    }
+  ],
+  "version" : 3
+}
