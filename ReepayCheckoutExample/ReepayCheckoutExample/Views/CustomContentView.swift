@@ -216,6 +216,8 @@ extension CustomContentView {
         case .cardInputChange:
             print("Checkout card fields has been edited")
             // TODO: create your own Alert to confirm dismissal of your sheet
+        @unknown default:
+            break
         }
     }
     

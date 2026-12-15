@@ -48,7 +48,7 @@ struct NewContentView: View {
             Section {
                 VStack {
                     Text("Dismiss Button Type")
-                    Picker("", selection: $selectedDismissButtonType) {
+                    Picker("Dismiss button type", selection: $selectedDismissButtonType) {
                         Text("Icon").tag(ButtonType.icon)
                         Text("IconText").tag(ButtonType.iconText)
                         Text("Text").tag(ButtonType.text)
@@ -57,7 +57,7 @@ struct NewContentView: View {
                 }
                 VStack {
                     Text("Dismiss Button Vertical Position")
-                    Picker("", selection: $selectedDismissButtonVerticalPosition) {
+                    Picker("Dismiss button vertical position", selection: $selectedDismissButtonVerticalPosition) {
                         Text("Above").tag(VerticalPosition.above)
                         Text("Overlap").tag(VerticalPosition.overlap)
                     }
@@ -65,7 +65,7 @@ struct NewContentView: View {
                 }
                 VStack {
                     Text("Dismiss Button Horizontal Position")
-                    Picker("", selection: $selectedDismissButtonHorizontalPosition) {
+                    Picker("Dismiss button horizontal position", selection: $selectedDismissButtonHorizontalPosition) {
                         Text("Left").tag(HorizontalPosition.left)
                         Text("Center").tag(HorizontalPosition.center)
                         Text("Right").tag(HorizontalPosition.right)
@@ -74,7 +74,7 @@ struct NewContentView: View {
                 }
                 VStack {
                     Text("Dismiss Button Icon Position")
-                    Picker("", selection: $selectedDismissButtonIconHorizontalPosition) {
+                    Picker("Dismiss button icon position", selection: $selectedDismissButtonIconHorizontalPosition) {
                         Text("Left").tag(HorizontalPosition.left)
                         Text("Center").tag(HorizontalPosition.center)
                         Text("Right").tag(HorizontalPosition.right)
@@ -83,7 +83,7 @@ struct NewContentView: View {
                 }
                 VStack {
                     Text("Sheet Mode")
-                    Picker("", selection: $selectedSheetMode) {
+                    Picker("Sheet mode", selection: $selectedSheetMode) {
                         Text("Medium").tag(Mode.mediumSheet)
                         Text("M & L").tag(Mode.mediumAndLargeSheet)
                         Text("Large").tag(Mode.largeSheet)
@@ -194,6 +194,8 @@ extension NewContentView {
             showingAlert = false
         case CheckoutState.error:
             showingAlert = false
+        @unknown default:
+            break
         }
 
         /// Remove the references when events are final states
@@ -215,6 +217,8 @@ extension NewContentView {
         switch event.action {
         case .cardInputChange:
             print("Checkout card fields has been edited")
+        @unknown default:
+            break
         }
     }
 

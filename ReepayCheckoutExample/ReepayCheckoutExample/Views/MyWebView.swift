@@ -6,14 +6,15 @@
 //
 
 import SwiftUI
-@preconcurrency import WebKit
+import WebKit
 
 struct MyWebView: UIViewRepresentable {
     @Binding var show: Bool
 
     let url: URL
 
-    class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
+    @MainActor
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
         weak var webView: WKWebView?
         var parent: MyWebView
         private var completed = false
@@ -48,7 +49,7 @@ struct MyWebView: UIViewRepresentable {
             return response
         }
 
-        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
             guard let response = validatedResponse(message) else {
                 replyHandler(nil, "Unsupported checkout message")
                 return
@@ -61,51 +62,15 @@ struct MyWebView: UIViewRepresentable {
             }
         }
 
-        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let response = validatedResponse(message) else { return }
-            if let reply = getEventReply(response: response) {
-                replyWithResolveMessage(message: reply)
-            } else {
-                publishEvent(response: response)
-            }
-        }
-
-        // Inject JavaScript as a response (iOS <17)
-        func replyWithResolveMessage(message: String) {
-            let responseScript = "window.webkit.messageHandlers.ReepayCheckout.resolveMessage(\(message))"
-            webView?.evaluateJavaScript(responseScript, completionHandler: nil)
-        }
-
-        func getEventReply(response: [String: Any]) -> String? {
-            let eventName = response["event"] as? String
-            var reply: [String: Any]
-
-            switch eventName {
+        private func getEventReply(response: [String: Any]) -> [String: Any]? {
+            switch response["event"] as? String {
             case "Init":
-                /// Let ReepayCheckout know a webview is being used and should send webview events to my app:
-                reply = [
-                    "isWebView": true,
-                    "userAgent": "Unknown",
-                ]
+                return ["isWebView": true, "userAgent": "Unknown", "scaleFactor": 1]
             case "card_input_change":
-                /// Let ReepayCheckout know webview has changed/touched by user and stop sending further "card_input_change" events:
-                reply = [
-                    "isWebViewChanged": true,
-                ]
+                return ["isWebViewChanged": true]
             default:
                 return nil
             }
-
-            do {
-                let jsonData = try JSONSerialization.data(withJSONObject: reply, options: [])
-                if let jsonString = String(data: jsonData, encoding: .utf8) {
-
-                    return jsonString
-                }
-            } catch {
-                return nil
-            }
-            return nil
         }
 
         func publishEvent(response: [String: Any]) {
@@ -148,11 +113,7 @@ struct MyWebView: UIViewRepresentable {
 
         let contentController = webView.configuration.userContentController
 
-        if #available(iOS 17.0, *) {
-            contentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: Constants.ReepayCheckoutChannel)
-        } else {
-            contentController.add(context.coordinator, name: Constants.ReepayCheckoutChannel)
-        }
+        contentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: Constants.ReepayCheckoutChannel)
 
         webView.navigationDelegate = context.coordinator
         return webView
@@ -165,11 +126,7 @@ struct MyWebView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
-        if #available(iOS 17, *) {
-            uiView.configuration.userContentController.removeScriptMessageHandler(forName: Constants.ReepayCheckoutChannel, contentWorld: .page)
-        } else {
-            uiView.configuration.userContentController.removeScriptMessageHandler(forName: Constants.ReepayCheckoutChannel)
-        }
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: Constants.ReepayCheckoutChannel, contentWorld: .page)
         uiView.navigationDelegate = nil
     }
 }
