@@ -118,6 +118,8 @@ extension OldContentView {
             showingAlert = true
         case CheckoutState.error:
             showingAlert = true
+        @unknown default:
+            break
         }
         if [.accept, .cancel, .close].contains(event.state) {
             removeSubscribers()

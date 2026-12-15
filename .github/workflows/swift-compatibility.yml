@@ -1,0 +1,31 @@
+name: Swift compatibility
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    strategy:
+      matrix:
+        swift: ['5', '6']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build simulator demo
+        run: >-
+          xcodebuild -project ReepayCheckoutExample/ReepayCheckoutExample.xcodeproj
+          -scheme ReepayCheckoutExample -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          SWIFT_VERSION=${{ matrix.swift }} CODE_SIGNING_ALLOWED=NO build
+      - name: Verify wallet return fixtures
+        run: bash scripts/verify-wallet-returns.sh
+      - name: Verify event subscriptions
+        run: bash scripts/verify-event-source.sh
